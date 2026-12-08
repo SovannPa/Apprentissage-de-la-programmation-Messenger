@@ -3,53 +3,51 @@ from ast import literal_eval
 import random as rd
 import json
 
-from classes import Channel, User, Message
+from classes import User, Channel, Message
 
 ###############################################################################----JSON----############################################################################
 JSON_FILE_NAME = 'storage.json'
 
-def load_server_data_from_file(filename: str) -> dict:
-    with open(filename, encoding='utf-8') as json_file:
-        data = json.load(json_file)
+def load_server_data_from_file(filename: str):
+    server_data = json.load(open(filename))
     return {
-        'users': [User.from_dict(d) for d in data['users']],
-        'channels': [Channel.from_dict(d) for d in data['channels']],
-        'messages': [Message.from_dict(d) for d in data['messages']],
+        'users': [User.from_dict(d) for d in server_data['users']],
+        'channels': [Channel.from_dict(d) for d in server_data['channels']],
+        'messages': [Message.from_dict(d) for d in server_data['messages']],
     }
 
-def save_server_data_to_file(filename: str) -> None:
-    data = {
-        'users': [user.to_dict() for user in server_data['users']],
-        'channels': [channel.to_dict() for channel in server_data['channels']],
-        'messages': [message.to_dict() for message in server_data['messages']],
-    }
-    with open(filename, 'w', encoding='utf-8') as json_file:
-        json.dump(data, json_file, ensure_ascii=False, indent=4)
+def save_data_to_file(filename: str):
+    with open(filename, 'w') as json_file:
+        json.dump({
+            'users': [user.to_dict() for user in server_data['users']],
+            'channels': [channel.to_dict() for channel in server_data['channels']],
+            'messages': [message.to_dict() for message in server_data['messages']],
+        }, json_file)
 
 server_data = load_server_data_from_file(JSON_FILE_NAME)
 
 #######################################################################################################################################################################
 
-def new_id(existing_ids: list[int]) -> int:
+def new_id(existing_ids: list[int]):
     id = rd.randint(0, 1000)
     while id in existing_ids:
         id = rd.randint(0, 1000)
     return id
 
-def print_users(user_ids: list[int] | None = None) -> None:
+def print_users(user_ids: list[int] | None = None):
     print('--------users list--------')
     for user in server_data['users']:
         if user_ids is None or user.id in user_ids:
             print('id :', user.id, ', name :', user.name)
     print('--------------------------')
 
-def print_channels() -> None:
+def print_channels():
     print('--------channels--------')
     for channel in server_data['channels']:
         print('id :', channel.id, ', name :', channel.name)
     print('------------------------')
 
-def users() -> None:
+def users():
 
     print('---------option---------')
     print('print users : p')
@@ -70,7 +68,7 @@ def users() -> None:
         id = new_id([user.id for user in server_data['users']])
         name = input('give a name :')
         server_data['users'].append(User(id, name))
-        save_server_data_to_file(JSON_FILE_NAME)
+        save_data_to_file(JSON_FILE_NAME)
         users()
 
     else:
@@ -78,7 +76,7 @@ def users() -> None:
         users()
 
 
-def channels() -> None:
+def channels():
 
     print('---------option---------')
     print('print groups : p')
@@ -101,7 +99,7 @@ def channels() -> None:
         print_users()
         member_ids = literal_eval(input('give a list of users to add (please give a list of ids) : '))
         server_data['channels'].append(Channel(id, name, member_ids))
-        save_server_data_to_file(JSON_FILE_NAME)
+        save_data_to_file(JSON_FILE_NAME)
         channels()
 
     else:
@@ -109,7 +107,7 @@ def channels() -> None:
         channels()
 
 
-def messages() -> None:
+def messages():
 
     print('---------option---------')
     print('print messages of a group : p')
@@ -167,7 +165,7 @@ def messages() -> None:
         content = input('type :')
         id = new_id([message.id for message in server_data['messages']])
         server_data['messages'].append(Message(id, datetime.now().replace(microsecond=0), int(sender_id), channel.id, content))
-        save_server_data_to_file(JSON_FILE_NAME)
+        save_data_to_file(JSON_FILE_NAME)
         messages()
 
     else:
@@ -175,7 +173,7 @@ def messages() -> None:
         messages()
 
 
-def menu() -> None:
+def menu():
 
     print('=== Messenger ===')
     print('u : users')
