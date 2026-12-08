@@ -3,36 +3,53 @@ from ast import literal_eval
 import random as rd
 import json
 
+from classes import Channel, User, Message
+
 ###############################################################################----JSON----############################################################################
-def load_server_data_from_file():
-    return json.load(open('storage.json'))
+JSON_FILE_NAME = 'storage.json'
 
-server_data = load_server_data_from_file()
+def load_server_data_from_file(filename: str) -> dict:
+    with open(filename, encoding='utf-8') as json_file:
+        data = json.load(json_file)
+    return {
+        'users': [User.from_dict(d) for d in data['users']],
+        'channels': [Channel.from_dict(d) for d in data['channels']],
+        'messages': [Message.from_dict(d) for d in data['messages']],
+    }
 
-def serialisation():
-    JSON_FILE_NAME = 'storage.json'
-    with open(JSON_FILE_NAME, 'w') as json_file:
-        json.dump(server_data, json_file)
+def save_server_data_to_file(filename: str) -> None:
+    data = {
+        'users': [user.to_dict() for user in server_data['users']],
+        'channels': [channel.to_dict() for channel in server_data['channels']],
+        'messages': [message.to_dict() for message in server_data['messages']],
+    }
+    with open(filename, 'w', encoding='utf-8') as json_file:
+        json.dump(data, json_file, ensure_ascii=False, indent=4)
+
+server_data = load_server_data_from_file(JSON_FILE_NAME)
 
 #######################################################################################################################################################################
 
-def print_users(user_ids=None):
+def new_id(existing_ids: list[int]) -> int:
+    id = rd.randint(0, 1000)
+    while id in existing_ids:
+        id = rd.randint(0, 1000)
+    return id
+
+def print_users(user_ids: list[int] | None = None) -> None:
     print('--------users list--------')
-    for d in server_data['users']:
-        if user_ids is None or d['id'] in user_ids:
-            print('id :', d['id'], ', name :', d['name'])
+    for user in server_data['users']:
+        if user_ids is None or user.id in user_ids:
+            print('id :', user.id, ', name :', user.name)
     print('--------------------------')
 
-def print_channels():
+def print_channels() -> None:
     print('--------channels--------')
-    for d in server_data['channels']:
-        print('id :', d['id'], ', name :', d['name'])
+    for channel in server_data['channels']:
+        print('id :', channel.id, ', name :', channel.name)
     print('------------------------')
 
-def users():
-
-    utilisateurs = []
-    identifiants = []
+def users() -> None:
 
     print('---------option---------')
     print('print users : p')
@@ -40,13 +57,9 @@ def users():
     print('back to the main menu : b')
     print('------------------------')
 
-    for d in server_data['users']:
-        utilisateurs.append(d['name'])
-        identifiants.append(d['id'])
-
     choice = input('what do you want to do ? :')
 
-    if choice == 'p' :
+    if choice == 'p':
         print_users()
         users()
 
@@ -54,28 +67,18 @@ def users():
         menu()
 
     elif choice == 'a':
-        id = rd.randint(0, 1000)
-        while id in identifiants :
-            id = rd.randint(0, 1000)
-        identifiants.append(id)
-        choice2 = input('give a name :')
-        server_data['users'].append({'id': id, 'name': choice2})
-        serialisation()
+        id = new_id([user.id for user in server_data['users']])
+        name = input('give a name :')
+        server_data['users'].append(User(id, name))
+        save_server_data_to_file(JSON_FILE_NAME)
+        users()
+
+    else:
+        print('Unknown option:', choice)
         users()
 
 
-
-def channels():
-
-    groups = []
-    identifiants = []
-    users = []
-
-    for d in server_data['channels']:
-        groups.append([ d['id'], d['name']])
-        identifiants.append(d['id'])
-    for d in server_data['users']:
-        users.append([d['id'], d['name']])
+def channels() -> None:
 
     print('---------option---------')
     print('print groups : p')
@@ -93,20 +96,20 @@ def channels():
         menu()
 
     elif choice == 'a':
-        id = rd.randint(0, 1000)
-        while id in identifiants :
-            id = rd.randint(0, 1000)
-        identifiants.append(id)
-        choice3 = input('give a name :')
+        id = new_id([channel.id for channel in server_data['channels']])
+        name = input('give a name :')
         print_users()
-        choice4 = input('give a list of users to add (please give a list of ids) : ')
-        server_data['channels'].append({'id': id, 'name': choice3, 'member_ids': literal_eval(choice4)})
-        serialisation()
+        member_ids = literal_eval(input('give a list of users to add (please give a list of ids) : '))
+        server_data['channels'].append(Channel(id, name, member_ids))
+        save_server_data_to_file(JSON_FILE_NAME)
         channels()
 
-        
+    else:
+        print('Unknown option:', choice)
+        channels()
 
-def messages():
+
+def messages() -> None:
 
     print('---------option---------')
     print('print messages of a group : p')
@@ -117,74 +120,62 @@ def messages():
     choice = input('what do you want to do ? :')
 
     if choice == 'p':
-        identifiants = [d['id'] for d in server_data['channels']]
+        channel_ids = [channel.id for channel in server_data['channels']]
         print_channels()
         choice2 = input('give the id of the group : ')
-        if not choice2.isdigit() or int(choice2) not in identifiants:
+        if not choice2.isdigit() or int(choice2) not in channel_ids:
             print('Unknown group:', choice2)
             messages()
             return
         channel_id = int(choice2)
 
         # id -> nom pour retrouver l'envoyeur
-        names = {}
-        for d in server_data['users']:
-            names[d['id']] = d['name']
+        names = {user.id: user.name for user in server_data['users']}
 
         # messages du groupe, triés par date
-        group_messages = []
-        for d in server_data['messages']:
-            if d['channel'] == channel_id:
-                group_messages.append(d)
-        group_messages.sort(key=lambda d: d['reception_date'])
+        group_messages = [message for message in server_data['messages'] if message.channel_id == channel_id]
+        group_messages.sort(key=lambda message: message.reception_date)
 
         print('-----messages-----')
         if not group_messages:
             print('(no messages)')
         day = None
-        for d in group_messages:
-            date = datetime.fromisoformat(d['reception_date'])
+        for message in group_messages:
+            date = message.reception_date
             if date.date() != day:
                 day = date.date()
                 print('------', day.strftime('%d/%m/%Y'), '------')
-            sender = names.get(d['sender_id'], 'Unknown')
-            print(date.strftime('%H:%M:%S'), '|', sender, ':', d['content'])
+            sender = names.get(message.sender_id, 'Unknown')
+            print(date.strftime('%H:%M:%S'), '|', sender, ':', message.content)
         print('------------------')
         messages()
 
     elif choice == 'b':
         menu()
 
-    elif choice =='s':
+    elif choice == 's':
         print_channels()
         choice2 = input('in which group ? (id) :')
-        channel_ids = [d['id'] for d in server_data['channels']]
+        channel_ids = [channel.id for channel in server_data['channels']]
         if not choice2.isdigit() or int(choice2) not in channel_ids:
             print('Unknown group:', choice2)
             messages()
             return
-        channel = next(d for d in server_data['channels'] if d['id'] == int(choice2))
-        print_users(channel['member_ids'])
-        choice3 = input('who are you ? (id) : ')
-        choice4 = input('type :')
-        identifiants = []
-        for d in server_data['messages']:
-            identifiants.append(d['id'])
-        id = id = rd.randint(0, 1000)
-        while id in identifiants:
-            id = rd.randint(0, 1000)
-        server_data['messages'].append({"id": id, "reception_date": datetime.now().isoformat(timespec='seconds'), "sender_id": int(choice3), "channel": int(choice2), "content": choice4})
-        serialisation()
+        channel = next(channel for channel in server_data['channels'] if channel.id == int(choice2))
+        print_users(channel.member_ids)
+        sender_id = input('who are you ? (id) : ')
+        content = input('type :')
+        id = new_id([message.id for message in server_data['messages']])
+        server_data['messages'].append(Message(id, datetime.now().replace(microsecond=0), int(sender_id), channel.id, content))
+        save_server_data_to_file(JSON_FILE_NAME)
         messages()
 
-
-        
     else:
         print('Unknown option:', choice)
         messages()
 
 
-def menu():
+def menu() -> None:
 
     print('=== Messenger ===')
     print('u : users')
@@ -197,16 +188,17 @@ def menu():
     if choice == 'x':
         print('Bye!')
 
-    elif choice =='u':
+    elif choice == 'u':
         users()
 
-    elif choice =='m':
+    elif choice == 'm':
         messages()
-        
-    elif choice =='g':
+
+    elif choice == 'g':
         channels()
 
     else:
         print('Unknown option:', choice)
+        menu()
 
 menu()
